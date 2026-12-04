@@ -176,6 +176,56 @@ describe("SILE.synctex", function ()
       end)
    end)
 
+   describe("when processing text", function ()
+      local savedTypesetter, calls
+      local text = "First paragraph\nstill first\n\nSecond paragraph\n"
+
+      local function ast ()
+         return { text, positions = { { file = "test.sil", lno = 3, col = 1 } } }
+      end
+
+      before_each(function ()
+         savedTypesetter = SILE.typesetter
+         calls = {}
+         SILE.typesetter = {
+            typeset = function (_, str)
+               calls[#calls + 1] = { text = str, position = SILE.synctex:position() }
+            end,
+         }
+      end)
+
+      after_each(function ()
+         SILE.typesetter = savedTypesetter
+      end)
+
+      -- The typesetter finds paragraph breaks (and blank lines in obeylines
+      -- mode) by looking at the whole string, so it must never be split up.
+      it("should hand text to the typesetter untouched when disabled", function ()
+         SILE.process(ast())
+         assert.is.equal(1, #calls)
+         assert.is.equal(text, calls[1].text)
+      end)
+
+      it("should hand text to the typesetter untouched when enabled", function ()
+         SILE.synctex:enable()
+         SILE.process(ast())
+         assert.is.equal(1, #calls)
+         assert.is.equal(text, calls[1].text)
+      end)
+
+      it("should not track positions unless enabled", function ()
+         SILE.process(ast())
+         assert.is_nil(calls[1].position)
+      end)
+
+      it("should locate text where it starts", function ()
+         SILE.synctex:enable()
+         SILE.process(ast())
+         assert.is.equal("test.sil", calls[1].position.file)
+         assert.is.equal(3, calls[1].position.lno)
+      end)
+   end)
+
    describe("output", function ()
       local function record (kind, options)
          local defaults = {

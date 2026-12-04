@@ -1,25 +1,15 @@
--- Typeset a run of text knowing where it starts in the source, one source
--- line at a time: typesetting it as a whole would leave the whole run
--- attributed to its first line, whereas splitting it at line breaks doesn't
--- change what gets typeset (a line break is a space, as far as the typesetter
--- is concerned) but does allow each part to be located precisely.
+-- Typeset a run of text knowing where it starts in the source.
+--
+-- The text is handed to the typesetter exactly as it is, in one piece: the
+-- typesetter looks for paragraph breaks (and, in "obeylines" mode such as
+-- verbatim, for blank lines) across the whole string, so splitting it up,
+-- e.g. at line breaks, would change what gets typeset. The location only goes
+-- on the trace stack, from where SILE.synctex picks it up, which attributes the
+-- whole run to the line it starts on.
 local function typesetPositioned (text, position)
-   local lno, col = position.lno, position.col or 1
-   local start = 1
-   while true do
-      local nl = text:find("\n", start, true)
-      local chunk = nl and text:sub(start, nl) or text:sub(start)
-      if #chunk > 0 then
-         local pId = SILE.traceStack:pushText(chunk, { file = position.file, lno = lno, col = col })
-         SILE.typesetter:typeset(chunk)
-         SILE.traceStack:pop(pId)
-      end
-      if not nl then
-         break
-      end
-      start = nl + 1
-      lno, col = lno + 1, 1
-   end
+   local pId = SILE.traceStack:pushText(text, { file = position.file, lno = position.lno, col = position.col })
+   SILE.typesetter:typeset(text)
+   SILE.traceStack:pop(pId)
 end
 
 local function process (ast)
@@ -38,7 +28,8 @@ local function process (ast)
    for i, content in ipairs(ast) do
       local position = positions and positions[i]
       if type(content) == "string" then
-         if position then
+         -- Only bother with positions when someone is going to use them.
+         if position and SILE.synctex.enabled then
             typesetPositioned(content, position)
          else
             SILE.typesetter:typeset(content)
