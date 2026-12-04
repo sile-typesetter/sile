@@ -1,3 +1,17 @@
+-- Typeset a run of text knowing where it starts in the source.
+--
+-- The text is handed to the typesetter exactly as it is, in one piece: the
+-- typesetter looks for paragraph breaks (and, in "obeylines" mode such as
+-- verbatim, for blank lines) across the whole string, so splitting it up,
+-- e.g. at line breaks, would change what gets typeset. The location only goes
+-- on the trace stack, from where SILE.synctex picks it up, which attributes the
+-- whole run to the line it starts on.
+local function typesetPositioned (text, position)
+   local pId = SILE.traceStack:pushText(text, { file = position.file, lno = position.lno, col = position.col })
+   SILE.typesetter:typeset(text)
+   SILE.traceStack:pop(pId)
+end
+
 local function process (ast)
    if not ast then
       return
@@ -8,9 +22,18 @@ local function process (ast)
    if type(ast) == "function" then
       return ast()
    end
-   for _, content in ipairs(ast) do
+   -- Inputters able to report where the text they produced starts record it
+   -- alongside the tree, as an array indexed like the tree itself.
+   local positions = type(ast) == "table" and rawget(ast, "positions") or nil
+   for i, content in ipairs(ast) do
+      local position = positions and positions[i]
       if type(content) == "string" then
-         SILE.typesetter:typeset(content)
+         -- Only bother with positions when someone is going to use them.
+         if position and SILE.synctex.enabled then
+            typesetPositioned(content, position)
+         else
+            SILE.typesetter:typeset(content)
+         end
       elseif type(content) == "function" then
          content()
       elseif SILE.Commands[content.command] then
