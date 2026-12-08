@@ -85,6 +85,7 @@ The full list of attributes to the \autodoc:command{\font} command are:
     This can be useful to normalize the size of text across different fonts.
     Possible values are \code{ex-height} (normalizing lowercase letters) and \code{cap-height} (normalizing uppercase letters).
     A number can be prefixed to the value as a multiplier (by default 1 is assumed).}
+\item{\autodoc:parameter{palette}: Specify a color palette index to use with COLRv0 color fonts (by default 1)}
 \end{itemize}
 
 It’s quite fiddly to be always changing font specifications manually;

@@ -109,6 +109,9 @@ SILE.registerCommand("font", function (options, content)
       -- must be in the form of, for example, "-" or "U+2010" or "0x2010" (Unicode hex codepoint)
       SILE.settings:set("font.hyphenchar", SU.utf8charfromcodepoint(options.hyphenchar))
    end
+   if options.palette then
+      SILE.settings:set("font.palette", options.palette)
+   end
 
    -- We must *actually* load the font here, because by the time we're inside
    -- SILE.shaper.shapeToken, it's too late to respond appropriately to things
@@ -132,6 +135,7 @@ SILE.settings:declare({ parameter = "font.filename", type = "string or nil", def
 SILE.settings:declare({ parameter = "font.features", type = "string", default = "" })
 SILE.settings:declare({ parameter = "font.variations", type = "string", default = "" })
 SILE.settings:declare({ parameter = "font.hyphenchar", type = "string", default = "-" })
+SILE.settings:declare({ parameter = "font.palette", type = "integer", default = 1 })
 
 SILE.fontCache = {}
 
@@ -192,6 +196,9 @@ local font = {
       end
       if not options.hyphenchar then
          options.hyphenchar = SILE.settings:get("font.hyphenchar")
+      end
+      if not options.palette then
+         options.palette = SILE.settings:get("font.palette")
       end
       return options
    end,
