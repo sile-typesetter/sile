@@ -1,6 +1,8 @@
 local base = require("outputters.base")
 local pdf = require("justenoughlibtexpdf")
 
+local ot = require("core.opentype-parser")
+
 local cursorX = 0
 local cursorY = 0
 
@@ -9,14 +11,21 @@ local lastkey = false
 
 local debugfont = SILE.font.loadDefaults({ family = "Gentium Book", language = "en", size = 10 })
 
+-- Tracks which ExtGState objects (for alpha transparency in color fonts) have
+-- been registered for the current page.
+-- Shall be reset at the start of each new page.
+local gs_page_cache = {}
+
 local glyph2string = function (glyph)
    return string.char(math.floor(glyph % 2 ^ 32 / 2 ^ 8)) .. string.char(glyph % 0x100)
 end
 
 local _dl = 0.5
 
-local _debugfont
-local _font
+local _font_id -- ID of the current font as recognized by libtexpdf
+local _font_ot -- OpenType font object for the current font
+local _debugfont_id
+local _debugfont_ot
 
 local outputter = pl.class(base)
 outputter._name = "libtexpdf"
@@ -62,6 +71,7 @@ function outputter:newPage ()
    self:_ensureInit()
    pdf.endpage()
    pdf.beginpage()
+   gs_page_cache = {}
 end
 
 -- pdf structure package needs a tie in here
@@ -133,7 +143,81 @@ function outputter:_drawString (str, width, x_offset, y_offset)
    local x, y = self:getCursor()
    pdf.colorpush_rgb(0, 0, 0)
    pdf.colorpop()
-   pdf.setstring(trueXCoord(x + x_offset), trueYCoord(y + y_offset), str, string.len(str), _font, width)
+   pdf.setstring(trueXCoord(x + x_offset), trueYCoord(y + y_offset), str, string.len(str), _font_id, width)
+end
+
+local function setAlpha (alpha)
+  if alpha >= 1 then
+    return -- Opaque, no need for ExtGState
+  end
+
+  local key = math.floor(alpha * 255 + 0.5)
+  local name = "GSa" .. key
+
+  if not gs_page_cache[key] then
+    local dict = pdf.parse(string.format("<< /Type /ExtGState /ca %.4f /CA %.4f >>", alpha, alpha))
+    local ref = pdf.reference(dict)
+    pdf.release(dict)
+    pdf.add_page_resource("ExtGState", name, ref)
+    gs_page_cache[key] = true
+  end
+
+  pdf.add_content("/" .. name .. " gs")
+end
+
+function outputter:_drawColorLayers (item, options, font)
+   local palette = options.palette or 1
+   if palette < 1 or palette > #font.cpal then
+      -- We wouldn't raise warnings for unsupported font features.
+      -- So let's silently fall back to the default palette.
+      palette = 1
+   end
+   local gid = item.gid
+   local colorLayers = font.colr[gid]
+   if not colorLayers then
+      -- Monochrome glyph
+      SU.debug("color-fonts", "Monochrome glyph", gid, item.text)
+      self:_drawString(
+         glyph2string(gid),
+         item.glyphAdvance,
+         item.x_offset or 0,
+         item.y_offset or 0
+      )
+      return
+   end
+
+   SU.debug("color-fonts", "Glyph", gid, item.text, "has", #colorLayers, "layers")
+   for i = 1, #colorLayers do
+      local layer = colorLayers[i]
+      if layer.paletteIndex == nil then
+         SU.debug("color-fonts", "Glyph layer", layer.gid, "uses default color (foreground)")
+         self:_drawString(
+            glyph2string(layer.gid),
+            item.glyphAdvance,
+            item.x_offset or 0,
+            item.y_offset or 0
+         )
+      else
+         local color = font.cpal[palette][layer.paletteIndex]
+         local hasAlpha = color.a and color.a < 1.0
+         -- SU.debug("color-fonts", "Glyph layer", layer.gid, "color", color.r, color.g, color.b, color.a)
+         if hasAlpha then
+            pdf.add_content("q")
+            setAlpha(color.a)
+         end
+         self:pushColor(SILE.types.color(color))
+         self:_drawString(
+            glyph2string(layer.gid),
+            item.glyphAdvance,
+            item.x_offset or 0,
+            item.y_offset or 0
+         )
+         self:popColor()
+         if hasAlpha then
+            pdf.add_content("Q")
+         end
+      end
+   end
 end
 
 function outputter:drawHbox (value, width)
@@ -142,6 +226,7 @@ function outputter:drawHbox (value, width)
    if not value.glyphString then
       return
    end
+
    -- Nodes which require kerning or have offsets to the glyph
    -- position should be output a glyph at a time. We pass the
    -- glyph advance from the htmx table, so that libtexpdf knows
@@ -150,11 +235,25 @@ function outputter:drawHbox (value, width)
    -- painted (cursorX + glyphAdvance) and the next painting
    -- position (cursorX + width - remember that the box's "width"
    -- is actually the shaped x_advance).
-   if value.complex then
+   --
+   -- Nodes in color fonts also require special handling,
+   -- as each glyph may have multiple color layers.
+   -- NOTE: the assumption here is that the shaper has computed
+   -- all items in the value, even when not marking it as complex.
+   -- Some clarification of what the shaping engine has really
+   -- computed would be helpful. As I remember, we shaped all glyphs
+   -- with their details for the purpose of italic correction.
+   local iscolorfont = _font_ot.colr and _font_ot.cpal
+   local complex = value.complex or iscolorfont
+   if complex then
       for i = 1, #value.items do
          local item = value.items[i]
-         local buf = glyph2string(item.gid)
-         self:_drawString(buf, item.glyphAdvance, item.x_offset or 0, item.y_offset or 0)
+         if iscolorfont then
+            self:_drawColorLayers(item, value.options, _font_ot)
+         else
+            local buf = glyph2string(item.gid)
+            self:_drawString(buf, item.glyphAdvance, item.x_offset or 0, item.y_offset or 0)
+         end
          self:setCursor(item.width, 0, true)
       end
    else
@@ -168,36 +267,40 @@ function outputter:drawHbox (value, width)
 end
 
 function outputter:_withDebugFont (callback)
-   if not _debugfont then
-      _debugfont = self:setFont(debugfont)
+   if not _debugfont_id then
+      _debugfont_id, _debugfont_ot = self:setFont(debugfont)
    end
-   local oldfont = _font
-   _font = _debugfont
+   local oldfont_id = _font_id
+   local oldfont_ot = _font_ot
+   _font_id = _debugfont_id
+   _font_ot = _debugfont_ot
    callback()
-   _font = oldfont
+   _font_id = oldfont_id
+   _font_ot = oldfont_ot
 end
 
 function outputter:setFont (options)
    self:_ensureInit()
    local key = SILE.font._key(options)
    if lastkey and key == lastkey then
-      return _font
+      return _font_id, _font_ot
    end
-   local font = SILE.font.cache(options, SILE.shaper.getFace)
+   local face = SILE.font.cache(options, SILE.shaper.getFace)
    if options.direction == "TTB" then
-      font.layout_dir = 1
+      face.layout_dir = 1
    end
    if SILE.typesetter.frame and SILE.typesetter.frame:writingDirection() == "TTB" then
       pdf.setdirmode(1)
    else
       pdf.setdirmode(0)
    end
-   _font = pdf.loadfont(font)
-   if _font < 0 then
+   _font_id = pdf.loadfont(face)
+   if _font_id < 0 then
       SU.error("Font loading error for " .. pl.pretty.write(options, ""))
    end
+   _font_ot = ot.parseFont(face)
    lastkey = key
-   return _font
+   return _font_id, _font_ot
 end
 
 function outputter:drawImage (src, x, y, width, height, pageno)
