@@ -2,8 +2,6 @@
 -- @module SILE.font
 local icu = require("justenoughicu")
 
-local lastshaper
-
 local bits = require("core.parserbits")
 local lpeg = require("lpeg")
 local Ct, Cg, P = lpeg.Ct, lpeg.Cg, lpeg.P
@@ -120,11 +118,6 @@ SILE.registerCommand("font", function (options, content)
    if SU.ast.hasContent(content) then
       SILE.process(content)
       SILE.settings:popState()
-      if SILE.shaper._name == "harfbuzzWithColor" and lastshaper then
-         SU.debug("color-fonts", "Switching from color fonts shaper back to previous shaper")
-         SILE.typesetter:leaveHmode(true)
-         lastshaper, SILE.shaper = nil, lastshaper
-      end
    end
 end, "Set current font family, size, weight, style, variant, script, direction and language", nil, true)
 
@@ -227,21 +220,8 @@ local font = {
       end
    end,
 
-   postLoadHook = function (face)
-      -- Don't do anything for Pango fonts (here face could be a Pango Attribute Lists)
-      if type(face) == "userdata" and type(face.insert) == "function" then
-         return
-      end
-      local ot = require("core.opentype-parser")
-      local font = ot.parseFont(face)
-      if font.cpal then
-         SILE.require("packages.color-fonts")
-         if SILE.shaper._name ~= "harfbuzzWithColor" then
-            SU.debug("color-fonts", "Switching to color font Shaper")
-            SILE.typesetter:leaveHmode(true)
-            lastshaper, SILE.shaper = SILE.shaper, SILE.shapers.harfbuzzWithColor()
-         end
-      end
+   postLoadHook = function (_face)
+      -- This hook is kept for future extensions.
    end,
 
    _key = _key,

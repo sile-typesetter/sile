@@ -315,10 +315,6 @@ In addition, there are packages that you \em{very probably} don’t need to use 
 \status:high
 \package-documentation{bidi}
 
-\subsection{color-fonts}
-\status:high
-\package-documentation{color-fonts}
-
 \subsection{counters}
 \status:high
 \package-documentation{counters}
