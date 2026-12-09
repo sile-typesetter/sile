@@ -1,55 +1,27 @@
 Set paper size 	365.6692953	561.2598486
 Begin page
-Mx 	50.3506
+Mx 	42.3506
 My 	73.1061
 Set font 	;10;400;;normal;;;LTR;tests/TestCLR-Regular.ttf
-T	3	(a)
-Push color	1	0.8784	0.5412
-Mx 	60.3506
-T	7	()
-Pop color
-Push color	0.898	0.6078	0.1451
-T	8	()
-Pop color
-Push color	0.5176	0.2196	0.05098
-T	9	(☺)
-Pop color
-Mx 	70.3506
-T	3	(a)
-Mx 	50.3506
+T	3 w=10.0000	(a)
+Mx 	52.3506
+T	5 w=10.0000	(☺)
+Mx 	62.3506
+T	3 w=10.0000	(a)
+Mx 	42.3506
 My 	85.1061
-T	3	(a)
-Push color	0.9804	0.8784	0.8118
-Mx 	60.3506
-T	7	()
-Pop color
-Push color	0.898	0.6078	0.1451
-T	8	()
-Pop color
-Push color	0.5176	0.2196	0.05098
-T	9	(☺🏻)
-Pop color
-Mx 	70.3506
-T	3	(a)
-Mx 	50.3506
+T	3 w=10.0000	(a)
+Mx 	52.3506
+T	10 w=10.0000	(☺🏻)
+Mx 	62.3506
+T	3 w=10.0000	(a)
+Mx 	42.3506
 My 	97.1061
-Set font 	;10;400;;normal;;RTL;tests/TestCLR-Regular.ttf
-T	4	(ع)
-Pop color
-Mx 	60.3506
-T	9	(☺🏻)
-Push color	0.5176	0.2196	0.05098
-Pop color
-Mx 	70.3506
-T	8	()
-Push color	0.898	0.6078	0.1451
-Pop color
-T	7	()
-Push color	0.9804	0.8784	0.8118
-T	4	(ع)
-Mx 	170.0669
-My 	490.4464
-Set font 	Gentium Plus;10;400;;normal;;;LTR
-T	20	(1)
+Set font 	;10;400;;normal;;;RTL;tests/TestCLR-Regular.ttf
+T	4 w=10.0000	(ع)
+Mx 	52.3506
+T	10 w=10.0000	(☺🏻)
+Mx 	62.3506
+T	4 w=10.0000	(ع)
 End page
 Finish
