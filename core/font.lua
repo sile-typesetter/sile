@@ -2,8 +2,6 @@
 -- @module SILE.font
 local icu = require("justenoughicu")
 
-local lastshaper
-
 local bits = require("core.parserbits")
 local lpeg = require("lpeg")
 local Ct, Cg, P = lpeg.Ct, lpeg.Cg, lpeg.P
@@ -111,6 +109,9 @@ SILE.registerCommand("font", function (options, content)
       -- must be in the form of, for example, "-" or "U+2010" or "0x2010" (Unicode hex codepoint)
       SILE.settings:set("font.hyphenchar", SU.utf8charfromcodepoint(options.hyphenchar))
    end
+   if options.palette then
+      SILE.settings:set("font.palette", options.palette)
+   end
 
    -- We must *actually* load the font here, because by the time we're inside
    -- SILE.shaper.shapeToken, it's too late to respond appropriately to things
@@ -120,11 +121,6 @@ SILE.registerCommand("font", function (options, content)
    if SU.ast.hasContent(content) then
       SILE.process(content)
       SILE.settings:popState()
-      if SILE.shaper._name == "harfbuzzWithColor" and lastshaper then
-         SU.debug("color-fonts", "Switching from color fonts shaper back to previous shaper")
-         SILE.typesetter:leaveHmode(true)
-         lastshaper, SILE.shaper = nil, lastshaper
-      end
    end
 end, "Set current font family, size, weight, style, variant, script, direction and language", nil, true)
 
@@ -139,6 +135,7 @@ SILE.settings:declare({ parameter = "font.filename", type = "string or nil", def
 SILE.settings:declare({ parameter = "font.features", type = "string", default = "" })
 SILE.settings:declare({ parameter = "font.variations", type = "string", default = "" })
 SILE.settings:declare({ parameter = "font.hyphenchar", type = "string", default = "-" })
+SILE.settings:declare({ parameter = "font.palette", type = "integer", default = 1 })
 
 SILE.fontCache = {}
 
@@ -200,6 +197,9 @@ local font = {
       if not options.hyphenchar then
          options.hyphenchar = SILE.settings:get("font.hyphenchar")
       end
+      if not options.palette then
+         options.palette = SILE.settings:get("font.palette")
+      end
       return options
    end,
 
@@ -227,21 +227,8 @@ local font = {
       end
    end,
 
-   postLoadHook = function (face)
-      -- Don't do anything for Pango fonts (here face could be a Pango Attribute Lists)
-      if type(face) == "userdata" and type(face.insert) == "function" then
-         return
-      end
-      local ot = require("core.opentype-parser")
-      local font = ot.parseFont(face)
-      if font.cpal then
-         SILE.require("packages.color-fonts")
-         if SILE.shaper._name ~= "harfbuzzWithColor" then
-            SU.debug("color-fonts", "Switching to color font Shaper")
-            SILE.typesetter:leaveHmode(true)
-            lastshaper, SILE.shaper = SILE.shaper, SILE.shapers.harfbuzzWithColor()
-         end
-      end
+   postLoadHook = function (_face)
+      -- This hook is kept for future extensions.
    end,
 
    _key = _key,

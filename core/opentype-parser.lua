@@ -323,6 +323,7 @@ local function parseColr (str)
 
    local version = vstruct.readvals(">u2", fd)
    if version ~= 0 then
+      SU.warn("Color fonts are only supported for COLR table version 0, found version " .. version)
       return
    end
 
@@ -337,8 +338,21 @@ local function parseColr (str)
       local glyphLayers = {}
       for j = base.firstLayer + 1, base.firstLayer + base.nLayers do
          local layer = layers[j]
-         layer.paletteIndex = layer.paletteIndex + 1
-         glyphLayers[#glyphLayers + 1] = layer
+         local paletteIndex
+         if layer.paletteIndex == 0xFFFF then
+            -- 0xFFFF (65535) = reserved value for foreground color (i.e. current text color)
+            -- We use a nil index to indicate it in later processing.
+            paletteIndex = nil
+         else
+            paletteIndex = layer.paletteIndex + 1
+         end
+         -- OpenType states that in practice each BaseGlyphRecord points to a unique contiguous range of layers.
+         -- However, some "optimized" fonts may share LayerRecords across multiple glyphs to save space.
+         -- To avoid mutating them, we create a new table for each glyph layer.
+         glyphLayers[#glyphLayers + 1] = {
+            gid = layer.gid,
+            paletteIndex = paletteIndex
+         }
       end
       colr[base.gid] = glyphLayers
    end
@@ -360,19 +374,25 @@ local function parseCpal (str)
    local cpal = {}
 
    local header = vstruct.read(">nPalettesEntries:u2 nPalettes:u2 nColors:u2 oFirstColor:u4", fd)
-   -- local colorIndices = vstruct.read("> " .. header.nPalettes .. "*u2", fd)
+   local colorIndices = vstruct.read("> " .. header.nPalettes .. "*u2", fd)
    local colors = vstruct.read(">@" .. header.oFirstColor .. " " .. header.nColors .. "*{b:u1 g:u1 r:u1 a:u1}", fd)
 
-   for _ = 1, header.nPalettes do
+   for i = 1, header.nPalettes do
       local palette = {}
+      local startColorIndex = colorIndices[i] -- Note: index is 0-based in OpenType.
       for j = 1, header.nPalettesEntries do
-         local color = colors[j]
-         for k, v in pairs(color) do
-            color[k] = v / 255
-         end
-         palette[#palette + 1] = color
+         local rawColor = colors[startColorIndex + j]
+         -- SILE uses normalized color values (0-1).
+         -- Use new table to avoid mutating the original color in the colors array,
+         -- as colors may be shared across multiple palettes.
+         palette[j] = {
+            b = rawColor.b / 255,
+            g = rawColor.g / 255,
+            r = rawColor.r / 255,
+            a = rawColor.a / 255
+         }
       end
-      cpal[#cpal + 1] = palette
+      cpal[i] = palette
    end
 
    return cpal
