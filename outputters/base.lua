@@ -71,6 +71,8 @@ function outputter:endLink (_, _, _, _, _, _) end -- Unstable API
 
 function outputter:setMetadata (_, _) end
 
+function outputter:setLayout (_, _) end
+
 function outputter:setBookmark (_, _) end
 
 function outputter:drawRaw () end
