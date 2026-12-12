@@ -423,7 +423,12 @@ function outputter:setLayout (layout, direction)
       pdf.add_dict(catalog, pdf.parse("/PageLayout"), pdf.parse("/" .. layout))
    end
    if direction then
-      pdf.add_dict(catalog, pdf.parse("/ViewerPreferences"), pdf.parse("<< /Direction /" .. direction .. " >>"))
+      local viewprefs = pdf.lookup_dictionary(catalog, "ViewerPreferences")
+      if not viewprefs then
+         viewprefs = pdf.parse("<<>>")
+         pdf.add_dict(catalog, pdf.parse("/ViewerPreferences"), viewprefs)
+      end
+      pdf.add_dict(viewprefs, pdf.parse("/Direction"), pdf.parse("/" .. direction))
    end
 end
 
