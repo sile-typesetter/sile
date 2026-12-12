@@ -80,12 +80,27 @@ function package:registerCommands ()
 
       SILE.outputter:setMetadata(key, value)
    end)
+
+   self:registerCommand("pdf:layout", function (options, _)
+      local layouts = { SinglePage = true, OneColumn = true, TwoColumnLeft = true,
+         TwoColumnRight = true, TwoPageLeft = true, TwoPageRight = true }
+      if options.layout and not layouts[options.layout] then
+         SU.error("Unknown PDF page layout '" .. options.layout .. "'")
+      end
+      local direction = options.direction
+      if not direction then
+         direction = (SILE.documentState.direction or ""):match("RTL") and "R2L" or "L2R"
+      elseif direction ~= "L2R" and direction ~= "R2L" then
+         SU.error("PDF direction must be L2R or R2L")
+      end
+      SILE.outputter:setLayout(options.layout, direction)
+   end)
 end
 
 package.documentation = [[
 \begin{document}
 The \autodoc:package{pdf} package enables basic support for PDF links and table-of-contents entries.
-It provides the four commands \autodoc:command{\pdf:destination}, \autodoc:command{\pdf:link}, \autodoc:command{\pdf:bookmark}, and \autodoc:command{\pdf:metadata}.
+It provides the commands \autodoc:command{\pdf:destination}, \autodoc:command{\pdf:link}, \autodoc:command{\pdf:bookmark}, \autodoc:command{\pdf:metadata}, and \autodoc:command{\pdf:layout}.
 
 The \autodoc:command{\pdf:destination} parameter creates a link target;
    it expects a parameter called \autodoc:parameter{name} to uniquely identify the target.
@@ -103,6 +118,15 @@ It also has an \autodoc:parameter{external} option for URL links, which is not i
 To set arbitrary key-value metadata, use something like \autodoc:command{\pdf:metadata[key=Author, value=J. Smith]}.
 The PDF metadata field names are case-sensitive.
 Common keys include \code{Title}, \code{Author}, \code{Subject}, \code{Keywords}, \code{CreationDate}, and \code{ModDate}.
+
+To tell PDF viewers how to display the document, use \autodoc:command{\pdf:layout[layout=TwoColumnRight, direction=R2L]}.
+The \autodoc:parameter{layout} option takes one of the PDF page layouts:
+   \code{SinglePage}, \code{OneColumn} (continuous), \code{TwoColumnLeft} or \code{TwoColumnRight} (continuous facing pages, with odd pages on the left or right),
+   or \code{TwoPageLeft} or \code{TwoPageRight} (facing pages, one spread at a time).
+If omitted, the viewer chooses.
+The \autodoc:parameter{direction} option sets the binding direction, \code{L2R} or \code{R2L};
+   it defaults to \code{R2L} if the document direction is right-to-left, otherwise \code{L2R}.
+Not all viewers honor these settings.
 \end{document}
 ]]
 

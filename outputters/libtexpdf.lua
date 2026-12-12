@@ -416,6 +416,22 @@ function outputter:setMetadata (key, value)
    pdf.metadata(key, value)
 end
 
+function outputter:setLayout (layout, direction)
+   self:_ensureInit()
+   local catalog = pdf.get_dictionary("Catalog")
+   if layout then
+      pdf.add_dict(catalog, pdf.parse("/PageLayout"), pdf.parse("/" .. layout))
+   end
+   if direction then
+      local viewprefs = pdf.lookup_dictionary(catalog, "ViewerPreferences")
+      if not viewprefs then
+         viewprefs = pdf.parse("<<>>")
+         pdf.add_dict(catalog, pdf.parse("/ViewerPreferences"), viewprefs)
+      end
+      pdf.add_dict(viewprefs, pdf.parse("/Direction"), pdf.parse("/" .. direction))
+   end
+end
+
 function outputter:setBookmark (dest, title, level)
    -- For annotations and bookmarks, text strings must be encoded using
    -- either PDFDocEncoding or UTF16-BE with a leading byte-order marker.
