@@ -135,7 +135,7 @@ function SILE.nodeMakers.jv:iterator (items)
       while total < #chunk do
          local syll = (lpeg.P(total) * lpeg.C(jv.syllable)):match(chunk)
          if syll then
-            while i < #items do
+            while i <= #items do
                if items[i].index >= total + #syll then
                   break
                end

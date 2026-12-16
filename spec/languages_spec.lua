@@ -7,6 +7,38 @@ describe("Language module", function ()
       assert.is.equal("tr", syslang)
    end)
 
+   describe("Javanese", function ()
+      local formNnode
+
+      after_each(function ()
+         if formNnode then
+            formNnode:revert()
+         end
+      end)
+
+      it("should retain the last glyph of a syllable at the end of the run", function ()
+         SILE.input.backend = "debug"
+         SILE.init()
+         formNnode = stub(SILE.shaper, "formNnode", function (_, _, text)
+            return { is_nnode = true, text = text }
+         end)
+         SILE.languageSupport.loadLanguage("jv")
+         local nodeMaker = SILE.nodeMakers.jv({ language = "jv", direction = "LTR" })
+         local items = {
+            { text = "ꦧ", index = 0 },
+            { text = "ꦠ", index = 3 },
+            { text = "ꦶ", index = 6 },
+         }
+         local tokens = {}
+         for node in nodeMaker:iterator(items) do
+            if node.is_nnode then
+               tokens[#tokens + 1] = node.text
+            end
+         end
+         assert.same({ "ꦧ", "ꦠꦶ" }, tokens)
+      end)
+   end)
+
    describe("Norwegian", function ()
       local hyphenate = SILE.showHyphenationPoints
 
