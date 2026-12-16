@@ -1,0 +1,9 @@
+\begin[papersize=a6]{document}
+\nofolios
+\neverindent
+Foo% comment
+bar
+
+Foo
+bar
+\end{document}

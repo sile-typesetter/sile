@@ -43,3 +43,6 @@ indent_size = 2
 
 [*.rs]
 indent_size = 4
+
+[tests/bug-2394.sil]
+end_of_line = crlf

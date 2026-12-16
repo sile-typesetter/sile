@@ -2,3 +2,6 @@
 cmake/* linguist-vendored
 build-aux/* linguist-vendored
 lua-libraries/* linguist-vendored
+
+# Preserve the CRLF bytes this regression test exercises.
+tests/bug-2394.sil -text whitespace=cr-at-eol

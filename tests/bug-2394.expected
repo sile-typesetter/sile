@@ -1,0 +1,20 @@
+Set paper size 	297.6377985	419.5275636
+Begin page
+Mx 	14.8819
+My 	28.5447
+Set font 	Gentium Book;10;400;;normal;;;LTR;
+Mx 	4.4873
+Mx 	5.1025
+Mx 	5.1025
+T	41 a=4.8779 82 a=5.1025 82 a=5.1025	(Foo)
+T	69 68 85 w=14.0234	(bar)
+Mx 	14.8819
+My 	40.5447
+Mx 	4.4873
+Mx 	5.1025
+Mx 	5.1025
+T	41 a=4.8779 82 a=5.1025 82 a=5.1025	(Foo)
+Mx 	31.8025
+T	69 68 85 w=14.0234	(bar)
+End page
+Finish
