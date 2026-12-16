@@ -28,7 +28,7 @@ end
 -- stylua: ignore start
 ---@diagnostic disable: undefined-global, unused-local, lowercase-global
 local function builder (_ENV)
-   local eol = S"\r\n"
+   local eol = P"\r\n" + S"\r\n"
    local specials = S"\\{}%"
    local escaped_specials = P"\\" * specials
    local unescapeSpecials = function (str)
