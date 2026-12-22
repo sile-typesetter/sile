@@ -93,15 +93,19 @@ end
 
 function class:setOptions (options)
    options = options or {}
-   -- Classes that add options with dependencies should explicitly handle them, then exempt them from further processing.
-   -- The landscape and crop related options are handled explicitly before papersize, then the "rest" of options that are not interdependent.
+   -- Classes that add options with dependencies should explicitly handle them,
+   -- then exempt them from further processing.
+   -- The landscape option must be handled explicitly before papersize.
+   -- The sheetsize option must be handled explicitly after papersize and bleed.
+   -- then the "rest" of options that are not interdependent.
    self.options.landscape = SU.boolean(options.landscape, false)
    options.landscape = nil
-   self.options.papersize = options.papersize or "a4"
+   local ps = options.papersize or "a4"
+   self.options.papersize = ps
    options.papersize = nil
    self.options.bleed = options.bleed or "0"
    options.bleed = nil
-   self.options.sheetsize = options.sheetsize or nil
+   self.options.sheetsize = options.sheetsize or ps
    options.sheetsize = nil
    for option, value in pairs(options) do
       self.options[option] = value
@@ -173,6 +177,13 @@ function class:_declareBaseOptions ()
          SILE.documentState.bleed = SU.cast("measurement", dimen):tonumber()
       end
       return self.bleed
+   end)
+   self:declareOption("cropbox", function (_, value)
+      if value ~= nil then
+         self.cropbox = value
+         SILE.documentState.cropbox = SU.boolean(value, false)
+      end
+      return self.cropbox
    end)
 end
 

@@ -58,8 +58,57 @@ function outputter:_ensureInit ()
    end
 end
 
+local function _addBoxesToCurrentPage()
+   -- Global MediaBox (in /Pages) is set when the PDF is initialized.
+   -- It can be overridden at the page level, or is inherited from the global
+   -- setting.
+   -- SILE does not define how to set the page-level MediaBox explicitly,
+   -- but outputting it never hurts.
+   -- A global CropBox could also be set at the /Pages level, but it defaults
+   -- to the MediaBox if omitted, and can also be overridden at the page level.
+   -- TrimBox and BleedBox can only be set at the page level, and default to
+   -- the CropBox if omitted.
+   -- We do not consider ArtBox, which is exclusive with TrimBox in PDF/X.
+   --
+   -- PDF/X nesting imposes TrimBox ≤ BleedBox ≤ MediaBox, which is respected
+   -- here by definition.
+   -- Some picky PDF/X preflight checkers apparently want BleedBox ≤ CropBox,
+   -- though this is not strictly required by PDF/X.
+   -- It's also stupid, CropBox is for defining the visible area of the page.
+   -- Anyway, we have it optional, and set to the TrimBox so viewers show
+   -- the intended visible area correctly.
+   local sheetSize = SILE.documentState.sheetSize or SILE.documentState.paperSize
+   local paperSize = SILE.documentState.paperSize
+   local bleed = SILE.documentState.bleed or 0
+   local hbleed = bleed / 2
+   local crop = SU.boolean(SILE.documentState.cropbox, false)
+
+   local llx = (sheetSize[1] - paperSize[1]) / 2
+   local lly = (sheetSize[2] - paperSize[2]) / 2
+   local urx = llx + paperSize[1]
+   local ury = lly + paperSize[2]
+   local mediaBox = string.format("[0 0 %.5f %.5f]", sheetSize[1], sheetSize[2])
+   local trimbox = string.format("[%.5f %.5f %.5f %.5f]", llx, lly, urx, ury)
+   local bleedbox = string.format("[%.5f %.5f %.5f %.5f]",
+      llx - hbleed,
+      lly - hbleed,
+      urx + hbleed,
+      ury + hbleed)
+
+   local pages = pdf.get_dictionary("@THISPAGE")
+   if pages then
+      pdf.add_dict(pages, pdf.parse("/MediaBox"), pdf.parse(mediaBox))
+      pdf.add_dict(pages, pdf.parse("/TrimBox"), pdf.parse(trimbox))
+      pdf.add_dict(pages, pdf.parse("/BleedBox"), pdf.parse(bleedbox))
+      if crop then
+         pdf.add_dict(pages, pdf.parse("/CropBox"), pdf.parse(trimbox))
+      end
+   end
+end
+
 function outputter:newPage ()
    self:_ensureInit()
+   _addBoxesToCurrentPage()
    pdf.endpage()
    pdf.beginpage()
 end
@@ -69,6 +118,7 @@ function outputter:_endHook () end
 
 function outputter.abort ()
    if started then
+      _addBoxesToCurrentPage()
       pdf.endpage()
       pdf.finish()
       started = false
@@ -79,6 +129,7 @@ end
 function outputter:finish ()
    -- allows generation of empty PDFs
    self:_ensureInit()
+   _addBoxesToCurrentPage()
    pdf.endpage()
    self:runHooks("prefinish")
    pdf.finish()
