@@ -72,22 +72,22 @@ setmetatable(papersize, {
          local preset_name = string.lower(size:gsub("[-%s]+", ""))
          geometry = self[preset_name]
       end
-      if SU.boolean(landscape) then
-         geometry[1], geometry[2] = geometry[2], geometry[1]
-      end
-      if geometry then
-         return geometry
-      end
-      SU.error(string.format(
+      if not geometry then
+         SU.error(string.format(
          [[
             Unable to parse papersize '%s'
 
             Custom sizes may be entered with 'papersize=<measurement> x <measurement>'.
             Predefined paper sizes include: %s
          ]],
-         size,
-         table.concat(pl.tablex.keys(papersize), ", ")
-      ))
+            size,
+            table.concat(pl.tablex.keys(papersize), ", ")
+         ))
+      end
+      if SU.boolean(landscape) then
+         geometry = { geometry[2], geometry[1] }
+      end
+      return geometry
    end,
 })
 
